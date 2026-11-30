@@ -49,6 +49,9 @@ subject to change between minor releases.
   failed, which could close a file another thread of the caller had opened
   under that number in between. Descriptors are now reserved as they are
   exported, then installed together or given back.
+- The output index userspace chooses with SELECT_OUTPUT or SESSION_ACCESS is
+  clamped with `array_index_nospec()` before it selects an output, so a
+  mispredicted bounds check cannot read past the output array speculatively.
 
 - The module builds on Linux 7.4. That release removed `.reset` from
   `struct drm_crtc_funcs` and `struct drm_plane_funcs` in favour of the
