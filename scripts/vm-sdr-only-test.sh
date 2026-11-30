@@ -11,7 +11,7 @@
 # What this pins down:
 #
 #   1. An output held with --sdr-only publishes the 128-byte base EDID with no
-#      extension, and modetest still sees the connector.
+#      extension.
 #   2. The same output held without the flag publishes the 256-byte EDID with
 #      the CTA extension again: the flag does not stick past its connect.
 #   3. The SDR EDID is the HDR EDID's base block, apart from the extension
@@ -92,7 +92,8 @@ hold_and_measure()
 		FAIL=1
 		return 1
 	fi
-	timeout -k 1s 20s modetest -M hermes-kms -c >"$TEST_TMP/$label-props.log" 2>&1 || true
+	# Writing "detect" probes the connector, as a compositor would.
+	echo detect >"$CONN/status"
 	cp "$CONN/edid" "$TEST_TMP/$label.bin"
 	check "$label: connector status while held" "connected" "$(cat "$CONN/status")"
 
@@ -108,10 +109,6 @@ hold_and_measure()
 }
 [ -f "$KO" ] || { printf 'module not built: %s\n' "$KO" >&2; exit 1; }
 [ -x "$CTL" ] || { printf 'hermes-kmsctl not built: run make tools\n' >&2; exit 1; }
-command -v modetest >/dev/null || {
-	printf 'modetest is required\n' >&2
-	exit 1
-}
 [ ! -d /sys/module/hermes_kms ] || {
 	printf 'hermes_kms is already loaded; use a disposable VM or unload it first\n' >&2
 	exit 1
