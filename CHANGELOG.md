@@ -31,6 +31,9 @@ subject to change between minor releases.
 - Refer to Hermes consistently in the EGL/CUDA validation tool and driver test diagnostics.
 
 ### Fixed
+- dkms.conf no longer sets `CLEAN`, which DKMS 3.1 and later ignore and warn
+  about ("Deprecated feature: CLEAN") on every build; DKMS starts each build
+  from a fresh copy of the source either way.
 
 - The module builds on Linux 7.4. That release removed `.reset` from
   `struct drm_crtc_funcs` and `struct drm_plane_funcs` in favour of the
