@@ -3,8 +3,8 @@
 # DKMS package for the Hermes-KMS virtual display driver. DKMS rebuilds the
 # module automatically for every installed kernel, the same way evdi-dkms does.
 #
-# This is a -git PKGBUILD: it builds from the latest commit on the default
-# branch. Once tagged releases exist, a versioned PKGBUILD can pin a tag.
+# This package is for the Pixel HDR10 comparison. Use the driver revision
+# under review so the build tests its HDR defaults.
 
 pkgname=(hermes-kms-dkms-git hermes-kms-seatd-git hermes-kms-compositor-git)
 pkgbase=hermes-kms-git
@@ -17,7 +17,7 @@ arch=('x86_64')
 url="https://github.com/MrOz59/Hermes-KMS"
 license=('GPL2' 'MIT')
 makedepends=('git' 'libdrm' 'mesa' 'pkgconf')
-source=("git+https://github.com/MrOz59/Hermes-KMS.git")
+source=("Hermes-KMS::git+https://github.com/PunkUnity/Hermes-KMS.git#commit=9b4ad473453adb17a3cd090d3db9a33b503a746d")
 sha256sums=('SKIP')
 
 pkgver() {
