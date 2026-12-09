@@ -46,6 +46,11 @@ subject to change between minor releases.
 
 ### Fixed
 
+- A card whose probe failed while publishing its first sysfs attribute gives
+  its output numbers back. It kept them, so a later card could not use them
+  and a fixed `serial_base` could conflict with outputs that no longer
+  existed.
+
 - A connector's status in sysfs follows the output when it is connected or
   disconnected. DRM only refreshed it on a probe, so a session card whose
   compositor had exited kept reading `connected` after its output was turned
