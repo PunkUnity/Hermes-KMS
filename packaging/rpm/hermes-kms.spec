@@ -1,7 +1,7 @@
 # Hermes-KMS native Fedora packages: DKMS source + optional private seatd.
 # Built with a source tarball from the exact release commit.
 Name:           hermes-kms-dkms
-Version:        0.4.1
+Version:        0.5.0
 Release:        1%{?dist}
 Summary:        Hermes-KMS virtual display driver (DKMS source)
 License:        GPL-2.0-only AND MIT
@@ -119,5 +119,8 @@ printf '%s\n' 'Optional private seats can be configured with:' \
 /usr/share/polkit-1/actions/io.github.mroz59.hermes-kms.policy
 
 %changelog
+* Wed Dec 09 2026 MrOz59 <74338254+MrOz59@users.noreply.github.com> - 0.5.0-1
+- Hermes-KMS 0.5.0 (UAPI 15).
+- Unregister the old DKMS version on upgrade, not only on erase.
 * Mon Nov 02 2026 MrOz59 <74338254+MrOz59@users.noreply.github.com> - 0.4.1-1
 - Initial native RPM packaging with DKMS driver and optional private seats.
