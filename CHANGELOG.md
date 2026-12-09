@@ -78,9 +78,9 @@ fixes that 0.4.1 lacks.
 - Upgrading the Fedora RPM unregisters the old version from DKMS. The
   package removed its DKMS registration only when it was erased, so an upgrade
   left the previous version registered with its source gone, and DKMS kept
-  trying to build it for new kernels. The new package also drops any other
-  registered version when it is installed, which cleans up after an upgrade
-  from 0.4.1.
+  trying to build it for new kernels. The incoming package now drops every
+  other registered version when it is installed, which also cleans up after an
+  upgrade from 0.4.1.
 
 - A card whose probe failed while publishing its first sysfs attribute gives
   its output numbers back. It kept them, so a later card could not use them
