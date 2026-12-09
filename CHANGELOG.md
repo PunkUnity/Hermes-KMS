@@ -63,6 +63,11 @@ subject to change between minor releases.
   under that number in between. Descriptors are now reserved as they are
   exported, then installed together or given back.
 
+- The 32-bit ACQUIRE_FRAME path does the same. A 32-bit client on a 64-bit
+  kernel still had its descriptors installed before the reply was copied back,
+  and closed by number if that copy failed. They now stay reserved until the
+  reply has reached the caller.
+
 - The module builds on Linux 7.4. That release removed `.reset` from
   `struct drm_crtc_funcs` and `struct drm_plane_funcs` in favour of the
   `atomic_create_state` callback added in 7.3, and `drm_mode_config_reset()`
