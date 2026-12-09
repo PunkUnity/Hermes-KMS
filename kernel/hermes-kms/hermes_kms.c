@@ -2712,23 +2712,6 @@ static void hermes_kms_init_invalid_frame_fds(struct drm_hermes_kms_acquire_fram
 	frame->sync_file_fd = -1;
 }
 
-static void hermes_kms_close_frame_fds(struct drm_hermes_kms_acquire_frame *frame)
-{
-	unsigned int i;
-
-	for (i = 0; i < ARRAY_SIZE(frame->dma_buf_fd); i++) {
-		if (frame->dma_buf_fd[i] >= 0) {
-			close_fd(frame->dma_buf_fd[i]);
-			frame->dma_buf_fd[i] = -1;
-		}
-	}
-
-	if (frame->sync_file_fd >= 0) {
-		close_fd(frame->sync_file_fd);
-		frame->sync_file_fd = -1;
-	}
-}
-
 /*
  * Return a dma_buf for plane @index of @fb, reusing the cached export when the
  * underlying GEM object has not changed. The returned dma_buf carries an extra
@@ -4103,36 +4086,64 @@ static long hermes_kms_compat_get_status(struct file *filp, unsigned long arg)
 	return 0;
 }
 
+/*
+ * A compat ACQUIRE_FRAME: the native request plus the descriptors it
+ * reserved. They stay reserved until the 32-bit reply has reached userspace,
+ * like the native path keeps them until the whole acquire has succeeded.
+ */
+struct hermes_kms_compat_acquire_frame_request {
+	struct drm_hermes_kms_acquire_frame frame;
+	struct hermes_kms_fd_batch batch;
+};
+
+static int hermes_kms_compat_ioctl_acquire_frame(struct drm_device *drm,
+						 void *data,
+						 struct drm_file *file)
+{
+	struct hermes_kms_compat_acquire_frame_request *request =
+		container_of(data, struct hermes_kms_compat_acquire_frame_request,
+			     frame);
+	int ret;
+
+	ret = hermes_kms_acquire_frame_core(drm, &request->frame, file, NULL,
+					    &request->batch);
+	if (ret)
+		hermes_kms_fd_batch_abort(&request->batch);
+	return ret;
+}
+
 static long hermes_kms_compat_acquire_frame(struct file *filp,
 					    unsigned long arg)
 {
 	struct drm_hermes_kms_acquire_frame_v10_compat frame32;
-	struct drm_hermes_kms_acquire_frame frame = { };
+	struct hermes_kms_compat_acquire_frame_request request = { };
+	struct drm_hermes_kms_acquire_frame *frame = &request.frame;
 	unsigned int i;
 	int ret;
 
 	if (copy_from_user(&frame32, compat_ptr(arg), sizeof(frame32)))
 		return -EFAULT;
 
-	frame.flags = frame32.flags;
-	frame.reserved0 = frame32.reserved0;
-	for (i = 0; i < ARRAY_SIZE(frame.reserved); i++)
-		frame.reserved[i] = frame32.reserved[i];
+	frame->flags = frame32.flags;
+	frame->reserved0 = frame32.reserved0;
+	for (i = 0; i < ARRAY_SIZE(frame->reserved); i++)
+		frame->reserved[i] = frame32.reserved[i];
 
-	ret = drm_ioctl_kernel(filp, hermes_kms_ioctl_acquire_frame, &frame,
-			       DRM_RENDER_ALLOW);
+	ret = drm_ioctl_kernel(filp, hermes_kms_compat_ioctl_acquire_frame,
+			       frame, DRM_RENDER_ALLOW);
 	if (ret)
 		return ret;
 
 	/* Actual fields through damage_x2 precede the divergent trailing pad. */
-	memcpy(&frame32, &frame,
+	memcpy(&frame32, frame,
 	       offsetof(struct drm_hermes_kms_acquire_frame_v10_compat,
 			damage_x2) + sizeof(frame32.damage_x2));
 	memset(frame32.reserved, 0, sizeof(frame32.reserved));
 	if (copy_to_user(compat_ptr(arg), &frame32, sizeof(frame32))) {
-		hermes_kms_close_frame_fds(&frame);
+		hermes_kms_fd_batch_abort(&request.batch);
 		return -EFAULT;
 	}
+	hermes_kms_fd_batch_commit(&request.batch);
 	return 0;
 }
 
