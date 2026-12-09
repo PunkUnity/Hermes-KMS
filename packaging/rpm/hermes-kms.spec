@@ -122,6 +122,6 @@ printf '%s\n' 'Optional private seats can be configured with:' \
 %changelog
 * Wed Dec 09 2026 MrOz59 <74338254+MrOz59@users.noreply.github.com> - 0.5.0-1
 - Hermes-KMS 0.5.0 (UAPI 15).
-- Unregister the old DKMS version on upgrade, not only on erase.
+- Remove the previous version from DKMS on upgrade.
 * Mon Nov 02 2026 MrOz59 <74338254+MrOz59@users.noreply.github.com> - 0.4.1-1
 - Initial native RPM packaging with DKMS driver and optional private seats.

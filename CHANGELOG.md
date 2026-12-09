@@ -30,7 +30,8 @@ subject to change between minor releases.
 ## [0.5.0] - TBD
 
 UAPI is **15**. Hermes needs no change to keep working with it: version 15
-only adds the SDR-only flag below, and older consumers never set it. Upgrade
+only adds the SDR-only flag below, and older consumers never set it. Hermes
+0.8.0 knows UAPI 14 and says in its preflight that the driver is newer. Upgrade
 from 0.4.1 by installing the new packages and rebooting; do not unload the
 module under a running compositor.
 
