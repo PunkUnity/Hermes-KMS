@@ -49,6 +49,14 @@ cp -a Makefile dkms.conf include kernel \
 # A packaging operation must never load or force-unload a graphics module.
 # Attempt the current-kernel DKMS build if exact headers are available.
 if command -v dkms >/dev/null 2>&1; then
+    # Drop every other registered version, as make dkms-install does. On an
+    # upgrade the old package's own %%preun may have kept its version
+    # registered (0.4.1 removed it only on erase), and its source is gone.
+    for version in $(dkms status -m hermes-kms 2>/dev/null |
+                     awk -F '[/,:]' '$1 == "hermes-kms" && $2 != "" && !seen[$2]++ { print $2 }'); do
+        [ "$version" = '%{version}' ] && continue
+        dkms remove -m hermes-kms -v "$version" --all || :
+    done
     if ! dkms status -m hermes-kms -v %{version} 2>/dev/null | grep -q .; then
         dkms add -m hermes-kms -v %{version} || :
     fi
@@ -70,7 +78,10 @@ fi
 echo 'If Hermes-KMS was already loaded, reboot before testing the updated module.'
 
 %preun
-if [ "$1" -eq 0 ] && command -v dkms >/dev/null 2>&1; then
+# Unregister this version on upgrade as well as on erase, like dh_dkms does
+# for the Debian package. Its source goes away with this package; %%posttrans
+# of the incoming package registers and builds the new version.
+if command -v dkms >/dev/null 2>&1; then
     dkms remove -m hermes-kms -v %{version} --all || :
 fi
 
