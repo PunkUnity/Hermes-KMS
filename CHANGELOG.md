@@ -12,8 +12,8 @@ The canonical version lives in the driver source as three defines in
 
 ```c
 #define HERMES_KMS_DRIVER_MAJOR 0
-#define HERMES_KMS_DRIVER_MINOR 4
-#define HERMES_KMS_DRIVER_PATCH 1
+#define HERMES_KMS_DRIVER_MINOR 5
+#define HERMES_KMS_DRIVER_PATCH 0
 ```
 
 The `GET_VERSION` ioctl and generated DKMS/package versions read these defines.
@@ -27,7 +27,34 @@ subject to change between minor releases.
 
 ## [Unreleased]
 
+## [0.5.0] - TBD
+
+UAPI is **15**. Hermes needs no change to keep working with it: version 15
+only adds the SDR-only flag below, and older consumers never set it. Upgrade
+from 0.4.1 by installing the new packages and rebooting; do not unload the
+module under a running compositor.
+
+Highlights: virtual displays advertise HDR10 by default, an output can be
+connected as SDR only, KWin can render on the GPU with the new compositor
+package, the module builds on Linux 7.4, and several descriptor and lifecycle
+fixes that 0.4.1 lacks.
+
 ### Added
+- Load-time option `hdr_reference_peak_nits` (100-10000, default 0). When set,
+  the HDR EDID extension declares that reference peak and frame-average
+  luminance, so KWin can build its HDR output metadata from it. The default
+  leaves those EDID fields unspecified, as before (#33, #34).
+- `libhermes-kms-gpu-pair.so`, a compositor preload that pairs a Hermes-KMS
+  card with the real GPU. Stock KWin otherwise renders a Hermes-KMS output
+  with a CPU copy into an 8-bit buffer; with the preload it renders on the GPU
+  and scans out on the card, ten-bit and HDR included. Gamescope does not need
+  it (#31).
+- `hermes-kms-kwin` starts stock KWin on a Hermes-KMS card with the preload,
+  and `hermes-kms-kwin --check` tells a host whether that path is usable.
+  See [compositors on Hermes-KMS cards](docs/compositors.md) (#31).
+- A `hermes-kms-compositor` package for Arch, Debian/Ubuntu and Fedora that
+  ships the preload and `hermes-kms-kwin`. It is optional and
+  architecture-specific; the DKMS and seatd packages stay architecture-free.
 - `SET_OUTPUT` takes `HERMES_KMS_SET_OUTPUT_SDR_ONLY` (uapi 15, capability
   `HERMES_KMS_CAP_SDR_ONLY_OUTPUT`). On a card loaded with `hdr_enable`, the
   output connects as an SDR monitor: its EDID is the base block without the
@@ -43,6 +70,8 @@ subject to change between minor releases.
   bits with HDR and eight with SDR. The compositor selects the active mode,
   and `hdr_enable=0` requests the previous SDR advertisement.
 - Refer to Hermes consistently in the EGL/CUDA validation tool and driver test diagnostics.
+- The Arch PKGBUILD is `x86_64` overall, with the DKMS source and seat broker
+  split packages still `any`, so makepkg accepts the compositor package.
 
 ### Fixed
 

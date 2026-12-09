@@ -11,11 +11,13 @@ is not tied to it — any program that speaks its DRM ioctl UAPI can consume fra
 
 ## Current state
 
-This documentation describes **v0.4.1**, released on 2026-11-02,
-with unchanged **UAPI v14**. See [the changelog](CHANGELOG.md) and the
-[0.4.1 release notes](docs/releases/v0.4.1.md) for fixes, package installation,
-and validation limits. CI builds passed, but not all GPU/HDR, reboot and
-multi-session runtime tests have been completed against the release artifacts.
+This documentation describes **v0.5.0** with **UAPI v15**. See
+[the changelog](CHANGELOG.md) and the
+[0.5.0 release notes](docs/releases/v0.5.0.md) for changes since 0.4.1, package
+installation, and validation limits. Virtual displays advertise HDR10 by
+default (`hdr_enable=0` restores the SDR advertisement). CI builds passed, but
+not all GPU/HDR, reboot and multi-session runtime tests have been completed
+against the release artifacts.
 
 | Area | Implemented behavior and validation limits |
 | --- | --- |
@@ -85,7 +87,7 @@ or your own tool — can use it by talking the same UAPI, with no fork required:
    `DRM_IOCTL_VERSION` ioctl (or libdrm's `drmGetVersion()`); require the exact
    driver name `hermes-kms` before issuing any Hermes-KMS private ioctl. Private
    DRM command numbers are driver-local and are not safe device probes. Then use
-   `GET_VERSION` / `GET_CAPS`. The current interface is UAPI v14; require
+   `GET_VERSION` / `GET_CAPS`. The current interface is UAPI v15; require
    `HERMES_KMS_CAP_SESSION_TOKEN` before using the protected capture path, and
    `HERMES_KMS_CAP_SESSION_LIFECYCLE` before relying on token rotation or
    binding revocation.
@@ -307,7 +309,8 @@ sudo /usr/lib/hermes-kms/hermes-kms-setup configure --user auto
 ```
 
 The split packages are `hermes-kms-dkms-git` (module, core runtime policy and
-public headers) and `hermes-kms-seatd-git` (private brokers and setup helper).
+public headers), `hermes-kms-seatd-git` (private brokers and setup helper) and
+`hermes-kms-compositor-git` (optional KWin GPU pairing).
 The `-git` PKGBUILD fetches the default branch; it does not pin a release tag.
 Build optional diagnostic tools separately with `make tools`; the packages do
 not install the `hermes-kmsctl` executable. If the helper is missing, check
@@ -318,23 +321,26 @@ not install the `hermes-kmsctl` executable. If the helper is missing, check
 The release also builds **native Fedora RPM** and **Ubuntu/Debian DEB**
 packages. Each distribution has a DKMS core package
 (`hermes-kms-dkms`) and an optional private-session broker
-(`hermes-kms-seatd`). Package versions and UAPI match the Arch release;
+(`hermes-kms-seatd`), plus the optional, architecture-specific
+`hermes-kms-compositor` (KWin GPU pairing, see
+[compositors on Hermes-KMS cards](docs/compositors.md)). Package versions and
+UAPI match the Arch release;
 neither host Hermes nor libvirtualhid is a dependency of the driver package.
 
 On Ubuntu/Debian, install the attached `.deb` files using `apt`:
 
 ```bash
-sudo apt install ./hermes-kms-dkms_0.4.1-1_all.deb
+sudo apt install ./hermes-kms-dkms_0.5.0-1_all.deb
 # Optional isolated session brokers:
-sudo apt install ./hermes-kms-seatd_0.4.1-1_all.deb
+sudo apt install ./hermes-kms-seatd_0.5.0-1_all.deb
 ```
 
 On **mutable** Fedora Workstation, use the RPMs matching your Fedora release:
 
 ```bash
-sudo dnf install ./hermes-kms-dkms-0.4.1-1.fc44.noarch.rpm
+sudo dnf install ./hermes-kms-dkms-0.5.0-1.fc44.noarch.rpm
 # Optional isolated session brokers:
-sudo dnf install ./hermes-kms-seatd-0.4.1-1.fc44.noarch.rpm
+sudo dnf install ./hermes-kms-seatd-0.5.0-1.fc44.noarch.rpm
 ```
 
 Install kernel headers/devel files **matching the target kernel** before the
@@ -715,13 +721,15 @@ name `hermes-kms`. Do not use a private ioctl as the initial probe: private DRM
 command numbers have meaning only after the core driver identity is known and
 can overlap with another driver's commands.
 
-The current interface is UAPI v14. Its ioctls are:
+The current interface is UAPI v15. Its ioctls are:
 
 - `DRM_IOCTL_HERMES_KMS_GET_VERSION`
 - `DRM_IOCTL_HERMES_KMS_GET_IDENTITY`
 - `DRM_IOCTL_HERMES_KMS_GET_CAPS`
 - `DRM_IOCTL_HERMES_KMS_GET_STATUS`
-- `DRM_IOCTL_HERMES_KMS_SET_OUTPUT`
+- `DRM_IOCTL_HERMES_KMS_SET_OUTPUT` (UAPI v15 adds the
+  `HERMES_KMS_SET_OUTPUT_SDR_ONLY` flag, advertised by
+  `HERMES_KMS_CAP_SDR_ONLY_OUTPUT`)
 - `DRM_IOCTL_HERMES_KMS_ACQUIRE_FRAME`
 - `DRM_IOCTL_HERMES_KMS_ACQUIRE_FRAME2` (UAPI v14, frame-associated colour)
 - `DRM_IOCTL_HERMES_KMS_WAIT_FRAME`
