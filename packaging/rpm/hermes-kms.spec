@@ -50,8 +50,8 @@ cp -a Makefile dkms.conf include kernel \
 # Attempt the current-kernel DKMS build if exact headers are available.
 if command -v dkms >/dev/null 2>&1; then
     # Drop every other registered version, as make dkms-install does. On an
-    # upgrade the old package's own %%preun may have kept its version
-    # registered (0.4.1 removed it only on erase), and its source is gone.
+    # upgrade the outgoing package's %%preun leaves its version registered,
+    # and its source is gone by now.
     for version in $(dkms status -m hermes-kms 2>/dev/null |
                      awk -F '[/,:]' '$1 == "hermes-kms" && $2 != "" && !seen[$2]++ { print $2 }'); do
         [ "$version" = '%{version}' ] && continue
@@ -78,10 +78,11 @@ fi
 echo 'If Hermes-KMS was already loaded, reboot before testing the updated module.'
 
 %preun
-# Unregister this version on upgrade as well as on erase, like dh_dkms does
-# for the Debian package. Its source goes away with this package; %%posttrans
-# of the incoming package registers and builds the new version.
-if command -v dkms >/dev/null 2>&1; then
+# Only on erase. On an upgrade %%posttrans of the incoming package removes the
+# outgoing version. Removing it here would also unregister and delete the
+# module when a package of the same version replaces this one (a rebuild from
+# a newer commit), before that package has built its own.
+if [ "$1" -eq 0 ] && command -v dkms >/dev/null 2>&1; then
     dkms remove -m hermes-kms -v %{version} --all || :
 fi
 
