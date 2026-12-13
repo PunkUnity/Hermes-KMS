@@ -9,11 +9,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: hermes-vulkan-test-package
+  group: hermes-vulkan-test-package-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  HERMES_REF: 9f51e5fe19e3888eeeadd9a08b6b7bf1cd98fecb
+  HERMES_REF: 92069ff024bc221e88290f33bf65aa13e16119ae
   FFMPEG_SDK_REF: b08c74a02bfb2e8bbe3eccaf224ff05a174aae87
 
 jobs:
