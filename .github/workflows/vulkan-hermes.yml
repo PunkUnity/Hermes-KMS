@@ -1,0 +1,99 @@
+name: Hermes Vulkan test package
+
+on:
+  push:
+    branches: [ci/vulkan-test-builds]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hermes-vulkan-test-package
+  cancel-in-progress: true
+
+env:
+  HERMES_REF: 9f51e5fe19e3888eeeadd9a08b6b7bf1cd98fecb
+  FFMPEG_SDK_REF: b08c74a02bfb2e8bbe3eccaf224ff05a174aae87
+
+jobs:
+  hermes-arch:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install Arch build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel sudo git git-lfs wget zstd jq ninja cmake meson nasm bun \
+            nlohmann-json patchelf plasma-wayland-protocols vulkan-headers vulkan-icd-loader \
+            acl avahi curl libcap libdrm libevdev libpipewire libpulse libva libvdpau \
+            libx11 libxcb libxext libxfixes libxrandr libxtst miniupnpc numactl openssl \
+            opus qt6-base qt6-svg systemd wayland
+          useradd -m builder
+          printf 'builder ALL=(ALL) NOPASSWD: /usr/bin/pacman\n' > /etc/sudoers.d/builder
+          chmod 0440 /etc/sudoers.d/builder
+
+      - name: Check out the pinned Hermes source
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: PunkUnity/Hermes
+          ref: ${{ env.HERMES_REF }}
+          path: hermes
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Build Vulkan FFmpeg and package Hermes
+        working-directory: hermes
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$HERMES_REF"
+          chown -R builder:builder "$PWD"
+          sdk="$PWD/target/vulkan-ffmpeg-sdk"
+          runuser -u builder -- git init "$sdk/source"
+          runuser -u builder -- git -C "$sdk/source" fetch --depth 1 \
+            https://github.com/PunkUnity/build-deps.git "$FFMPEG_SDK_REF"
+          runuser -u builder -- git -C "$sdk/source" checkout --detach "$FFMPEG_SDK_REF"
+          runuser -u builder -- git -C "$sdk/source" submodule update --init --recursive
+          runuser -u builder -- cmake -S "$sdk/source" -B "$sdk/build" -G Ninja \
+            -DBUILD_ALL=OFF -DBUILD_FFMPEG=ON -DBUILD_FFMPEG_VULKAN=ON \
+            -DBUILD_FFMPEG_CUDA_LLVM=OFF -DFFMPEG_EXTRA_CONFIGURE=--enable-libdrm \
+            -DCMAKE_INSTALL_PREFIX="$sdk/install" -DPARALLEL_BUILDS="$(nproc)"
+          runuser -u builder -- cmake --build "$sdk/build"
+          runuser -u builder -- cmake --install "$sdk/build"
+          prefix="$sdk/install/ffmpeg"
+          nm -g --defined-only "$prefix/lib/libavcodec.a" > "$sdk/encoder-symbols.txt"
+          for codec in h264 hevc av1; do
+            grep -Eq "[[:space:]]ff_${codec}_vulkan_encoder$" "$sdk/encoder-symbols.txt"
+          done
+          nm -g --defined-only "$prefix/lib/libavutil.a" > "$sdk/device-symbols.txt"
+          grep -Eq '[[:space:]]ff_hwcontext_type_drm$' "$sdk/device-symbols.txt"
+          version="$(cat VERSION)+vulkan.${HERMES_REF:0:7}"
+          sed -i "s/^pkgver=.*/pkgver=$version/" PKGBUILD
+          runuser -u builder -- env BRANCH=local COMMIT="$HERMES_REF" BUILD_VERSION="$version" \
+            HERMES_MCPP_FFMPEG_PREFIX="$prefix" makepkg -s --noconfirm
+
+      - name: Verify package and record source revisions
+        working-directory: hermes
+        run: |
+          set -euo pipefail
+          packages=(hermes-streaming-[0-9]*.pkg.tar.zst)
+          test "${#packages[@]}" -eq 1
+          bsdtar -tf "${packages[0]}" > package-files.txt
+          grep -qx 'usr/bin/hermes' package-files.txt
+          grep -qx 'usr/bin/hermes-detached-session' package-files.txt
+          printf 'Hermes %s\nbuild-deps %s\n' "$HERMES_REF" "$FFMPEG_SDK_REF" > SOURCE_COMMITS
+          sha256sum *.pkg.tar.zst SOURCE_COMMITS > SHA256SUMS
+
+      - name: Upload test package
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Hermes-Vulkan-Arch-${{ env.HERMES_REF }}
+          path: |
+            hermes/*.pkg.tar.zst
+            hermes/SOURCE_COMMITS
+            hermes/SHA256SUMS
+          if-no-files-found: error
