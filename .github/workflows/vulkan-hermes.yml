@@ -73,7 +73,8 @@ jobs:
           grep -Eq '[[:space:]]ff_hwcontext_type_drm$' "$sdk/device-symbols.txt"
           version="$(cat VERSION)+vulkan.${HERMES_REF:0:7}"
           sed -i "s/^pkgver=.*/pkgver=$version/" PKGBUILD
-          runuser -u builder -- env BRANCH=local COMMIT="$HERMES_REF" BUILD_VERSION="$version" \
+          # The runner-owned environment file is inaccessible to the package builder.
+          runuser -u builder -- env -u GITHUB_ENV BRANCH=local COMMIT="$HERMES_REF" BUILD_VERSION="$version" \
             HERMES_MCPP_FFMPEG_PREFIX="$prefix" makepkg -s --noconfirm
 
       - name: Verify package and record source revisions
