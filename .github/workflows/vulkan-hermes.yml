@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  HERMES_REF: 9357d5dc8027fb75bcd6e911d557aca17b42e2cc
+  HERMES_REF: 9f9fb0a8208dd91be6ef7e645fc3f5b749a38a5d
   FFMPEG_SDK_REF: b08c74a02bfb2e8bbe3eccaf224ff05a174aae87
 
 jobs:
