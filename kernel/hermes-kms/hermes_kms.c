@@ -25,6 +25,7 @@
 #include <linux/ratelimit.h>
 #include <linux/dma-buf.h>
 #include <linux/dma-fence.h>
+#include <linux/dma-fence-array.h>
 #include <linux/dma-resv.h>
 #include <linux/fdtable.h>
 #include <linux/fcntl.h>
@@ -37,6 +38,11 @@
 #include <linux/uaccess.h>
 #include <linux/version.h>
 #include <linux/wait.h>
+
+#ifndef HERMES_KMS_FENCE_ARRAY_SIGNAL_ON_ANY
+#define HERMES_KMS_FENCE_ARRAY_SIGNAL_ON_ANY \
+	(LINUX_VERSION_CODE < KERNEL_VERSION(7, 2, 0))
+#endif
 
 #include <drm/hermes_kms_drm.h>
 
@@ -2855,7 +2861,7 @@ static int hermes_kms_export_frame_dmabufs(struct hermes_kms_output *output,
 
 /*
  * Build a fence representing when the scanout buffer is safe for the consumer
- * to read. Prefer the buffer's implicit write fences (dma_resv): the compositor
+ * to read. Include implicit write fences from every framebuffer object. The compositor
  * may have flipped the framebuffer while its GPU still had pending render work,
  * and the consumer (e.g. VAAPI) must wait for that before sampling. Falls back
  * to an already-signalled stub when the buffer is idle, which is the common
@@ -2864,24 +2870,70 @@ static int hermes_kms_export_frame_dmabufs(struct hermes_kms_output *output,
 static struct dma_fence *
 hermes_kms_frame_fence(struct drm_framebuffer *fb, u64 timestamp_ns)
 {
-	struct drm_gem_object *obj;
-	struct dma_fence *fence = NULL;
+	struct dma_resv *seen[ARRAY_SIZE(fb->pitches)];
+	struct dma_fence *fences[ARRAY_SIZE(fb->pitches)];
+	struct dma_fence **members;
+	struct dma_fence_array *array;
+	unsigned int plane, j, seen_count = 0, fence_count = 0;
+	int ret;
 
-	obj = fb ? drm_gem_fb_get_obj(fb, 0) : NULL;
-	if (obj && obj->resv) {
-		int ret;
+	if (!fb)
+		goto idle;
+
+	for (plane = 0;
+	     plane < min_t(unsigned int, fb->format->num_planes,
+			   ARRAY_SIZE(fb->pitches)); plane++) {
+		struct drm_gem_object *obj = drm_gem_fb_get_obj(fb, plane);
+		struct dma_fence *fence = NULL;
+
+		if (!obj || !obj->resv)
+			continue;
+
+		for (j = 0; j < seen_count; j++)
+			if (seen[j] == obj->resv)
+				break;
+		if (j < seen_count)
+			continue;
+		seen[seen_count++] = obj->resv;
 
 		ret = dma_resv_get_singleton(obj->resv, DMA_RESV_USAGE_WRITE,
 					     &fence);
 		if (ret)
-			return ERR_PTR(ret);
+			goto put_fences;
+		if (fence)
+			fences[fence_count++] = fence;
 	}
 
-	if (!fence)
-		fence = dma_fence_allocate_private_stub(
-			ns_to_ktime(timestamp_ns));
+	if (!fence_count)
+		goto idle;
+	if (fence_count == 1)
+		return fences[0];
 
-	return fence;
+	ret = -ENOMEM;
+	members = kmemdup(fences, fence_count * sizeof(*fences), GFP_KERNEL);
+	if (!members)
+		goto put_fences;
+
+#if HERMES_KMS_FENCE_ARRAY_SIGNAL_ON_ANY
+	array = dma_fence_array_create(fence_count, members,
+				       dma_fence_context_alloc(1), 1, false);
+#else
+	array = dma_fence_array_create(fence_count, members,
+				       dma_fence_context_alloc(1), 1);
+#endif
+	if (!array) {
+		kfree(members);
+		goto put_fences;
+	}
+	return &array->base;
+
+put_fences:
+	while (fence_count)
+		dma_fence_put(fences[--fence_count]);
+	return ERR_PTR(ret);
+
+idle:
+	return dma_fence_allocate_private_stub(ns_to_ktime(timestamp_ns));
 }
 
 static int hermes_kms_export_sync_file(struct hermes_kms_output *output,

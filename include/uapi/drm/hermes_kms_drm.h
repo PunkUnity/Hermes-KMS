@@ -72,6 +72,7 @@ extern "C" {
 #define HERMES_KMS_FRAME_DMABUF_VALID		(1ULL << 2)
 #define HERMES_KMS_FRAME_SYNC_FILE_VALID	(1ULL << 3)
 #define HERMES_KMS_FRAME_COPY_FALLBACK_REQUIRED	(1ULL << 4)
+/* The producer sync_file covers the captured framebuffer's write fences. */
 #define HERMES_KMS_FRAME_REQUEST_SYNC_FILE	(1ULL << 5)
 /*
  * Set when damage_x1/y1/x2/y2 describe the region changed since the previous

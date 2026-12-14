@@ -2,6 +2,15 @@ obj-m += hermes_kms.o
 
 ccflags-y += -Wall -I$(src)/../../include/uapi
 
+# Linux 7.2 dropped signal_on_any from dma_fence_array_create(). Check the
+# actual header so stable or distribution backports pick the right signature.
+hermes-kms-fence-array-h := $(srctree)/include/linux/dma-fence-array.h
+ifneq ($(wildcard $(hermes-kms-fence-array-h)),)
+hermes-kms-fence-array-any := $(shell sed -n '/^struct dma_fence_array \*dma_fence_array_create(/,/);/p' \
+	$(hermes-kms-fence-array-h) | grep -q 'bool signal_on_any' && echo 1 || echo 0)
+ccflags-y += -DHERMES_KMS_FENCE_ARRAY_SIGNAL_ON_ANY=$(hermes-kms-fence-array-any)
+endif
+
 # Linux 7.2 renamed struct drm_atomic_state to struct drm_atomic_commit and
 # retyped every atomic helper callback with it. Ask the target kernel's own
 # header which name it uses instead of trusting LINUX_VERSION_CODE, so a tree
