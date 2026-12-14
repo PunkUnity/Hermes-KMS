@@ -39,6 +39,11 @@
 #include <linux/version.h>
 #include <linux/wait.h>
 
+#ifndef HERMES_KMS_FENCE_ARRAY_SIGNAL_ON_ANY
+#define HERMES_KMS_FENCE_ARRAY_SIGNAL_ON_ANY \
+	(LINUX_VERSION_CODE < KERNEL_VERSION(7, 2, 0))
+#endif
+
 #include <drm/hermes_kms_drm.h>
 
 #include "hermes_kms_edid.h"
@@ -2909,8 +2914,13 @@ hermes_kms_frame_fence(struct drm_framebuffer *fb, u64 timestamp_ns)
 	if (!members)
 		goto put_fences;
 
+#if HERMES_KMS_FENCE_ARRAY_SIGNAL_ON_ANY
 	array = dma_fence_array_create(fence_count, members,
 				       dma_fence_context_alloc(1), 1, false);
+#else
+	array = dma_fence_array_create(fence_count, members,
+				       dma_fence_context_alloc(1), 1);
+#endif
 	if (!array) {
 		kfree(members);
 		goto put_fences;
