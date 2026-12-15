@@ -54,6 +54,9 @@ subject to change between minor releases.
 - Refer to Hermes consistently in the EGL/CUDA validation tool and driver test diagnostics.
 
 ### Fixed
+- dkms.conf no longer sets `CLEAN`, which DKMS 3.1 and later ignore and warn
+  about ("Deprecated feature: CLEAN") on every build; DKMS starts each build
+  from a fresh copy of the source either way.
 
 - A card whose probe failed while publishing its first sysfs attribute gives
   its output numbers back. It kept them, so a later card could not use them
