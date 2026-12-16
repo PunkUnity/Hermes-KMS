@@ -27,7 +27,7 @@ subject to change between minor releases.
 
 ## [Unreleased]
 
-## [0.5.0] - TBD
+## [0.5.0] - 2026-12-16
 
 UAPI is **15**. Hermes needs no change to keep working with it: version 15
 only adds the SDR-only flag below, and older consumers never set it. Hermes

@@ -123,5 +123,7 @@ printf '%s\n' 'Optional private seats can be configured with:' \
 * Wed Dec 09 2026 MrOz59 <74338254+MrOz59@users.noreply.github.com> - 0.5.0-1
 - Hermes-KMS 0.5.0 (UAPI 15).
 - Remove the previous version from DKMS on upgrade.
+- Security (GHSA-x7w7-h6g7-44p6): only the configured account may connect
+  or disconnect outputs; capture DMA-BUFs are exported read-only.
 * Mon Nov 02 2026 MrOz59 <74338254+MrOz59@users.noreply.github.com> - 0.4.1-1
 - Initial native RPM packaging with DKMS driver and optional private seats.
